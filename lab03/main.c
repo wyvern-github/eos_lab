@@ -296,19 +296,24 @@ static void sweep_poll(void)
     sig_signal_step(sweep_direction);
 }
 
-/* One CSV line per second with the 32 band values. */
+/* One CSV line per second with the 32 band values.
+ *
+ * The lock is held only for the copy. Printing 32 floats at 115200 baud takes
+ * tens of milliseconds, and the processing task needs this lock to publish; a
+ * whole published result is copied at once, so every value in the line comes
+ * from the same result. */
 static void export_spectrum(void)
 {
     spectrum_result_t snapshot;
     spectrum_acquire();
     snapshot = published_spectrum;
+    spectrum_release();
 
     printf("spectrum");
     for (unsigned band = 0; band < SIG_BANDS; ++band) {
         printf(",%.4f", (double)snapshot.bands[band]);
     }
     printf("\n");
-    spectrum_release();
 }
 
 /* Print one status group and the kernel's CPU shares.
